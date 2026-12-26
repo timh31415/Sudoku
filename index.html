@@ -29,12 +29,20 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:600;letter-spacing:.5px}
 .meta{display:flex;gap:8px;align-items:center;font-size:15px}
 .pill{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:999px;white-space:nowrap}
-#timer{font-variant-numeric:tabular-nums}
+#timer{font-variant-numeric:tabular-nums;transition:opacity .2s}#timer.off{display:none}
+header{flex-wrap:wrap}
+@media(max-width:440px){h1{font-size:27px}.meta{gap:6px;font-size:14px}.pill{padding:5px 9px}}
+.tog{position:relative;display:inline-flex;align-items:center;min-height:44px;cursor:pointer}
+.tog input{position:absolute;opacity:0;width:1px;height:1px}
+.sw{width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.25);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog input:checked+.sw{background:var(--acc)}.tog input:checked+.sw::after{transform:translateX(18px)}
+.tog input:focus-visible+.sw{outline:3px solid #fff;outline-offset:2px}
 </style>
 <main>
 <header>
   <h1>Sudoku</h1>
-  <div class="meta"><span class="pill" id="lvl">Gemiddeld</span><span class="pill" id="timer">0:00</span></div>
+  <div class="meta"><span class="pill" id="lvl">Gemiddeld</span><label class="tog" title="Klok aan of uit"><input type="checkbox" id="run" role="switch" checked aria-label="Klok loopt"><span class="sw"></span></label><span class="pill" id="timer">0:00</span></div>
 </header>
 
 <style>
@@ -111,7 +119,7 @@ board.innerHTML=[...Array(81)].map((_,i)=>`<button class="c" data-i="${i}" role=
 pad.innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-n="${d}" aria-label="${d}">${d}<small></small></button>`).join('');
 const cells=[...board.children],keys=[...pad.children];
 
-function newGame(d){const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
+function newGame(d){const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,tp:S?!!S.tp:false,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fmt=t=>{const h=t/3600|0,m=(t/60|0)%60,s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
 
@@ -128,7 +136,7 @@ function draw(){
   const cnt=Array(10).fill(0);S.cur.forEach(v=>cnt[v]++);
   keys.forEach((k,j)=>{const left=9-cnt[j+1];k.classList.toggle('full',left<=0);k.querySelector('small').textContent=left>0?left:''});
   pad.classList.toggle('notes',S.nm);$('notes').classList.toggle('on',S.nm);$('notes').setAttribute('aria-pressed',S.nm);
-  $('lvl').textContent=LV[S.d];$('timer').textContent=fmt(S.t);
+  $('lvl').textContent=LV[S.d];$('timer').textContent=fmt(S.t);$('timer').classList.toggle('off',!!S.tp);$('run').checked=!S.tp;$('run').setAttribute('aria-label',S.tp?'Klok gepauzeerd':'Klok loopt');
   $('win').classList.toggle('on',S.done);
   if(S.done)$('wintxt').textContent=`${LV[S.d]} opgelost in ${fmt(S.t)}.`;
 }
@@ -152,6 +160,7 @@ function hint(){
 board.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;S.sel=+c.dataset.i;draw()});
 pad.addEventListener('click',e=>{const k=e.target.closest('button');if(k)setVal(S.sel,+k.dataset.n)});
 $('erase').onclick=()=>{if(S.sel>=0&&!S.p[S.sel]&&(S.cur[S.sel]||S.notes[S.sel])){push(S.sel);S.cur[S.sel]=0;S.notes[S.sel]=0;save();draw()}};
+$('run').onchange=()=>{S.tp=!$('run').checked;save();draw()};
 $('undo').onclick=undo;$('hint').onclick=hint;
 $('notes').onclick=()=>{S.nm=!S.nm;draw()};
 let pend=null;
@@ -167,7 +176,7 @@ addEventListener('keydown',e=>{
   else if((e.metaKey||e.ctrlKey)&&k==='z'){e.preventDefault();undo()}
   else{const m={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[k];if(m!==undefined){e.preventDefault();S.sel=((S.sel<0?40:S.sel)+m+81)%81;draw()}}
 });
-setInterval(()=>{if(S&&!S.done&&!document.hidden){S.t++;$('timer').textContent=fmt(S.t);if(S.t%5===0)save()}},1000);
+setInterval(()=>{if(S&&!S.done&&!S.tp&&!document.hidden){S.t++;$('timer').textContent=fmt(S.t);if(S.t%5===0)save()}},1000);
 
 function start(d){
   let x=d&&d.sol?d:null;
