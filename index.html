@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png">
 <title>Sudoku</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#1f2c63,#0b1130);--board:light-dark(#fffdf8,#151c3e);--ink:light-dark(#1a2247,#e8ecff);--soft:light-dark(#e6ebff,#222b57);--same:light-dark(#c9d3ff,#34407e);--sel:light-dark(#ffd166,#8a6d1c);--me:light-dark(#2f55d4,#8fb0ff);--bad:light-dark(#d62828,#ff7a7a);--acc:#ff6b4a;--line:light-dark(#1a2247,#8b95cc);--thin:light-dark(#c3c9e6,#323b6b)}
+:root{color-scheme:light dark;--bg:light-dark(#1f2c63,#0b1130);--board:light-dark(#fffdf8,#151c3e);--ink:light-dark(#1a2247,#e8ecff);--soft:light-dark(#e6ebff,#222b57);--same:light-dark(#c9d3ff,#34407e);--sel:light-dark(#ffd166,#8a6d1c);--me:light-dark(#2f55d4,#8fb0ff);--bad:light-dark(#d62828,#ff7a7a);--acc:#ff6b4a;--hl:light-dark(#ffe0d4,#5b3124);--line:light-dark(#1a2247,#8b95cc);--thin:light-dark(#c3c9e6,#323b6b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:#fff;font:16px/1.4 ui-rounded,"SF Pro Rounded","Avenir Next",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -52,7 +52,7 @@ header{flex-wrap:wrap}
 .c:nth-child(9n){border-right:0}.c:nth-child(n+73){border-bottom:0}
 .c:nth-child(9n+3),.c:nth-child(9n+6){border-right:2px solid var(--line)}
 .c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--line)}
-.c.g{font-weight:600}.c.u{color:var(--me)}.c.peer{background:var(--soft)}.c.same{background:var(--same)}.c.sel{background:var(--sel)}.c.bad{color:var(--bad)}
+.c.g{font-weight:600}.c.u{color:var(--me)}.c.peer{background:var(--soft)}.c.same{background:var(--same)}.c.hl{background:var(--hl)}.c.wr{box-shadow:inset 0 0 0 3px var(--acc)}.c.sel{background:var(--sel)}.c.bad{color:var(--bad)}
 .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(9px,2.3vw,12px);color:var(--ink);opacity:.75;font-weight:400}
 .n span{display:grid;place-items:center}
 #win{position:absolute;inset:0;display:none;place-items:center;background:rgba(11,17,48,.72);border-radius:14px}
@@ -76,10 +76,16 @@ header{flex-wrap:wrap}
 .pad button small{font-size:10px;opacity:.55;margin-top:3px}
 .pad button.full{opacity:.3}
 .pad.notes button{color:var(--acc)}
-.new{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.new{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .big,.new button{background:var(--acc);color:#fff;border-radius:12px;min-height:48px;padding:0 16px;font-size:16px;font-weight:500}
-.new button{background:rgba(255,255,255,.14)}
-.lbl{margin:20px 0 0;font-size:14px;opacity:.8;text-align:center}
+.new button{background:rgba(255,255,255,.14);min-height:40px;font-size:15px}
+#tip{margin-top:12px;background:rgba(255,255,255,.12);border-left:0;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.5}
+#tip[hidden]{display:none}
+#tip p{margin:0 0 12px}#tip b{color:var(--acc);font-weight:500}
+#tip div{display:flex;gap:8px;flex-wrap:wrap}
+#tip button{min-height:44px;border-radius:10px;padding:0 16px;background:#fff;color:#1f2c63;font-weight:500}
+#tip button.yes{background:var(--acc);color:#fff}
+.lbl{margin:14px 0 0;font-size:14px;opacity:.8;text-align:center}
 #ask{display:none;margin-top:10px;background:rgba(255,255,255,.12);border-radius:12px;padding:12px;text-align:center}
 #ask.on{display:block}#ask p{margin:0 0 10px}
 #ask div{display:flex;gap:8px;justify-content:center}
@@ -100,6 +106,7 @@ header{flex-wrap:wrap}
   <button data-d="2">Moeilijk</button>
 </div>
 <div id="ask"><p>Huidige puzzel stoppen en een nieuwe beginnen?</p><div><button class="yes" id="yes">Ja, nieuw spel</button><button id="no">Nee</button></div></div>
+<div id="tip" hidden aria-live="polite"><p><b>Hint</b><br><span id="tiptxt"></span></p><div><button class="yes" id="tipfill">Invullen</button><button id="tipclose">Sluiten</button></div></div>
 </main>
 
 <script>
@@ -113,13 +120,13 @@ function fill(g){const i=g.indexOf(0);if(i<0)return true;for(const d of shuffle(
 function count(g,lim){let best=-1,bc=null;for(let i=0;i<81;i++)if(!g[i]){const c=[];for(let d=1;d<=9;d++)if(ok(g,i,d))c.push(d);if(!c.length)return 0;if(!bc||c.length<bc.length){best=i;bc=c;if(c.length===1)break}}if(best<0)return 1;let n=0;for(const d of bc){g[best]=d;n+=count(g,lim-n);if(n>=lim)break}g[best]=0;return n}
 function make(d){const sol=Array(81).fill(0);fill(sol);const p=sol.slice();let clues=81;for(const i of shuffle([...Array(81).keys()])){if(clues<=CLUES[d])break;const b=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=b;else clues--}return{p,sol}}
 
-let S;
+let S,H=null;
 const board=$('board'),pad=$('pad');
 board.innerHTML=[...Array(81)].map((_,i)=>`<button class="c" data-i="${i}" role="gridcell"></button>`).join('');
 pad.innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-n="${d}" aria-label="${d}">${d}<small></small></button>`).join('');
 const cells=[...board.children],keys=[...pad.children];
 
-function newGame(d){const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,tp:S?!!S.tp:false,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
+function newGame(d){H=null;const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,tp:S?!!S.tp:false,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fmt=t=>{const h=t/3600|0,m=(t/60|0)%60,s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
 
@@ -127,7 +134,7 @@ function draw(){
   const sv=S.sel>=0?S.cur[S.sel]:0,pr=S.sel>=0?new Set(peers[S.sel]):new Set();
   cells.forEach((el,i)=>{
     const v=S.cur[i],g=S.p[i]>0,bad=v&&peers[i].some(p=>S.cur[p]===v);
-    el.className='c'+(g?' g':v?' u':'')+(pr.has(i)?' peer':'')+(sv&&v===sv?' same':'')+(i===S.sel?' sel':'')+(bad&&!g?' bad':'');
+    el.className='c'+(g?' g':v?' u':'')+(pr.has(i)?' peer':'')+(sv&&v===sv?' same':'')+(H&&H.cells.includes(i)?' hl':'')+(H&&H.wrong&&i===H.i?' wr':'')+(i===S.sel?' sel':'')+(bad&&!g?' bad':'');
     if(v)el.textContent=v;
     else if(S.notes[i]){let h='<span class="n">';for(let d=1;d<=9;d++)h+=`<span>${S.notes[i]>>d&1?d:''}</span>`;el.innerHTML=h+'</span>'}
     else el.textContent='';
@@ -138,28 +145,91 @@ function draw(){
   pad.classList.toggle('notes',S.nm);$('notes').classList.toggle('on',S.nm);$('notes').setAttribute('aria-pressed',S.nm);
   $('lvl').textContent=LV[S.d];$('timer').textContent=fmt(S.t);$('timer').classList.toggle('off',!!S.tp);$('run').checked=!S.tp;$('run').setAttribute('aria-label',S.tp?'Klok gepauzeerd':'Klok loopt');
   $('win').classList.toggle('on',S.done);
+  $('tip').hidden=!H;if(H){$('tiptxt').textContent=H.text;$('tipfill').textContent=H.wrong?'Wis dit cijfer':`Vul de ${H.d} in`}
   if(S.done)$('wintxt').textContent=`${LV[S.d]} opgelost in ${fmt(S.t)}.`;
 }
 
 function push(i){S.h.push([i,S.cur[i],S.notes[i],peers[i].map(p=>S.notes[p])]);if(S.h.length>300)S.h.shift()}
 function setVal(i,v){
-  if(i<0||S.p[i]||S.done)return;
+  if(i<0||S.p[i]||S.done)return;H=null;
   if(S.nm&&v){if(S.cur[i])return;push(i);S.notes[i]^=1<<v}
   else{if(S.cur[i]===v&&v)v=0;push(i);S.cur[i]=v;S.notes[i]=0;if(v)peers[i].forEach(p=>S.notes[p]&=~(1<<v))}
   if(S.cur.every((x,k)=>x===S.sol[k]))S.done=true;
   save();draw();
 }
-function undo(){const x=S.h.pop();if(!x)return;const[i,v,n,pn]=x;S.cur[i]=v;S.notes[i]=n;peers[i].forEach((p,k)=>S.notes[p]=pn[k]);S.sel=i;S.done=false;save();draw()}
+function undo(){const x=S.h.pop();if(!x)return;H=null;const[i,v,n,pn]=x;S.cur[i]=v;S.notes[i]=n;peers[i].forEach((p,k)=>S.notes[p]=pn[k]);S.sel=i;S.done=false;save();draw()}
+const BN=['linksboven','middenboven','rechtsboven','links in het midden','in het midden','rechts in het midden','linksonder','middenonder','rechtsonder'];
+const ROWS=[...Array(9)].map((_,r)=>[...Array(9)].map((_,c)=>r*9+c)),COLS=[...Array(9)].map((_,c)=>[...Array(9)].map((_,r)=>r*9+c));
+const BOXES=[...Array(9)].map((_,b)=>{const r0=(b/3|0)*3,c0=b%3*3,a=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++)a.push((r0+r)*9+c0+c);return a});
+const bOf=i=>((i/9|0)/3|0)*3+((i%9)/3|0),rc=i=>`rij ${(i/9|0)+1}, kolom ${i%9+1}`;
+const UNITS=[...BOXES.map((u,b)=>({u,n:`het blok ${BN[b]}`,t:'blok'})),...ROWS.map((u,r)=>({u,n:`rij ${r+1}`,t:'rij'})),...COLS.map((u,c)=>({u,n:`kolom ${c+1}`,t:'kolom'}))];
+const bits=m=>[1,2,3,4,5,6,7,8,9].filter(d=>m>>d&1),nb=m=>bits(m).length;
+const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' en '+a[a.length-1];
+function cands(g){return g.map((v,i)=>v?0:[1,2,3,4,5,6,7,8,9].reduce((m,d)=>ok(g,i,d)?m|1<<d:m,0))}
+function single(g,C){
+  for(const U of UNITS)for(let d=1;d<=9;d++){
+    if(U.u.some(i=>g[i]===d))continue;
+    const cs=U.u.filter(i=>!g[i]&&C[i]>>d&1);
+    if(cs.length===1)return{i:cs[0],d,U};
+  }
+  for(let i=0;i<81;i++)if(!g[i]&&nb(C[i])===1)return{i,d:bits(C[i])[0]};
+  return null;
+}
+function elim(g,C){
+  for(let b=0;b<9;b++)for(let d=1;d<=9;d++){
+    const cs=BOXES[b].filter(i=>!g[i]&&C[i]>>d&1);if(cs.length<2)continue;
+    for(const[L,f,w]of[[ROWS,i=>i/9|0,'rij'],[COLS,i=>i%9,'kolom']]){
+      const k=f(cs[0]);if(!cs.every(i=>f(i)===k))continue;
+      const tg=L[k].filter(i=>bOf(i)!==b&&C[i]>>d&1);
+      if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:`in het blok ${BN[b]} kan de ${d} alleen in ${w} ${k+1} staan, dus elders in ${w} ${k+1} kan geen ${d} meer.`}}
+    }
+  }
+  for(const[L,w]of[[ROWS,'rij'],[COLS,'kolom']])for(let k=0;k<9;k++)for(let d=1;d<=9;d++){
+    const cs=L[k].filter(i=>!g[i]&&C[i]>>d&1);if(cs.length<2)continue;
+    const b=bOf(cs[0]);if(!cs.every(i=>bOf(i)===b))continue;
+    const tg=BOXES[b].filter(i=>!L[k].includes(i)&&C[i]>>d&1);
+    if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:`in ${w} ${k+1} kan de ${d} alleen in het blok ${BN[b]} staan, dus in de rest van dat blok kan geen ${d} meer.`}}
+  }
+  for(const U of UNITS){
+    const pr=U.u.filter(i=>!g[i]&&nb(C[i])===2);
+    for(let a=0;a<pr.length;a++)for(let z=a+1;z<pr.length;z++)if(C[pr[a]]===C[pr[z]]){
+      const m=C[pr[a]],tg=U.u.filter(i=>!g[i]&&i!==pr[a]&&i!==pr[z]&&C[i]&m);
+      if(tg.length){tg.forEach(i=>C[i]&=~m);const[x,y]=bits(m);return{cells:[pr[a],pr[z]],t:`in ${U.n} kunnen twee vakjes alleen de ${x} of de ${y} bevatten. Die twee cijfers horen dus in die twee vakjes, en nergens anders in ${U.n}.`}}
+    }
+  }
+  return null;
+}
+function teach(){
+  const w=S.cur.findIndex((v,i)=>v&&!S.p[i]&&v!==S.sol[i]);
+  if(w>=0)return{i:w,wrong:true,cells:[],text:`Er staat een fout in het oranje omlijnde vakje (${rc(w)}). Wis dat cijfer eerst, dan kan een hint je verder helpen.`};
+  const g=S.cur.slice(),C=cands(g),steps=[];
+  for(let k=0;k<30;k++){
+    const s=single(g,C);
+    if(s){
+      const{i,d,U}=s,pre=steps.length?`Eerst een tussenstap: ${steps.map(x=>x.t).join(' Ook ')} `:'',xc=steps.flatMap(x=>x.cells);
+      if(U){
+        const how=U.t==='blok'?'dezelfde rij of kolom':U.t==='rij'?'dezelfde kolom of hetzelfde blok':'dezelfde rij of hetzelfde blok';
+        return{i,d,cells:[...new Set([...U.u,...xc])].filter(x=>x!==i),text:`${pre}Kijk naar ${U.n}: daar moet nog een ${d} komen. In de andere lege vakjes van ${U.n} kan geen ${d}, omdat er al een ${d} in ${how} staat${steps.length?' of door de tussenstap':''}. De ${d} past dus alleen in het geselecteerde vakje.`};
+      }
+      const seen=[...new Set(peers[i].map(p=>g[p]).filter(Boolean))].sort(),rest=[1,2,3,4,5,6,7,8,9].filter(x=>x!==d&&!seen.includes(x));
+      return{i,d,cells:[...new Set([...peers[i],...xc])],text:`${pre}Kijk naar het geselecteerde vakje (${rc(i)}). In de rij, de kolom en het blok staan samen al de cijfers ${lst(seen)}.${rest.length?` Door de tussenstap valt ook de ${lst(rest)} af.`:''} Alleen de ${d} blijft over.`};
+    }
+    const e=elim(g,C);if(!e)break;steps.push(e);
+  }
+  let i=-1,bn=10;for(let k=0;k<81;k++)if(!S.cur[k]&&nb(C[k])<bn){bn=nb(C[k]);i=k}
+  return{i,d:S.sol[i],cells:[],text:`Hier is geen eenvoudige redenering voor: zelfs ervaren puzzelaars gaan nu met notities werken en proberen. In het geselecteerde vakje (${rc(i)}) passen nog ${lst(bits(C[i]))}. Het juiste cijfer is de ${S.sol[i]}.`};
+}
 function hint(){
-  if(S.done)return;
-  let i=S.sel>=0&&S.cur[S.sel]!==S.sol[S.sel]&&!S.p[S.sel]?S.sel:-1;
-  if(i<0){const e=S.cur.map((v,k)=>v!==S.sol[k]?k:-1).filter(k=>k>=0);if(!e.length)return;i=e[Math.random()*e.length|0]}
-  S.sel=i;const nm=S.nm;S.nm=false;setVal(i,S.sol[i]);S.nm=nm;draw();
+  if(S.done)return;H=teach();S.sel=H.i;draw();
+  try{$('tip').scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
 }
 
 board.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;S.sel=+c.dataset.i;draw()});
 pad.addEventListener('click',e=>{const k=e.target.closest('button');if(k)setVal(S.sel,+k.dataset.n)});
-$('erase').onclick=()=>{if(S.sel>=0&&!S.p[S.sel]&&(S.cur[S.sel]||S.notes[S.sel])){push(S.sel);S.cur[S.sel]=0;S.notes[S.sel]=0;save();draw()}};
+$('erase').onclick=()=>{if(S.sel>=0&&!S.p[S.sel]&&(S.cur[S.sel]||S.notes[S.sel])){push(S.sel);S.cur[S.sel]=0;S.notes[S.sel]=0;H=null;save();draw()}};
+$('tipfill').onclick=()=>{if(!H)return;if(H.wrong){push(H.i);S.cur[H.i]=0;S.notes[H.i]=0;H=null;save();draw()}else{const nm=S.nm;S.nm=false;setVal(H.i,H.d);S.nm=nm;draw()}};
+$('tipclose').onclick=()=>{H=null;draw()};
+window.__sudoku=()=>S;
 $('run').onchange=()=>{S.tp=!$('run').checked;save();draw()};
 $('undo').onclick=undo;$('hint').onclick=hint;
 $('notes').onclick=()=>{S.nm=!S.nm;draw()};
