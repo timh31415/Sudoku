@@ -58,11 +58,11 @@ header{flex-wrap:wrap}
 #win{position:absolute;inset:0;display:none;place-items:center;background:rgba(11,17,48,.72);border-radius:14px}
 #win.on{display:grid}
 .card{background:var(--board);color:var(--ink);padding:24px 26px;border-radius:16px;text-align:center;max-width:80%}
-.card h2{margin:0 0 6px;font-size:30px;font-weight:600}.card p{margin:0 0 16px}
+.card h2{margin:0 0 6px;font-size:30px;font-weight:600}.card p{margin:0 0 16px;white-space:pre-line}
 </style>
 <div id="wrap">
   <div id="board" role="grid" aria-label="Sudoku-bord"></div>
-  <div id="win"><div class="card"><h2>Opgelost!</h2><p id="wintxt"></p><button class="big" id="again">Nieuw spel</button></div></div>
+  <div id="win"><div class="card"><h2 id="wint">Opgelost!</h2><p id="wintxt"></p><button class="big" id="again">Nieuw spel</button></div></div>
 </div>
 
 <style>
@@ -111,7 +111,8 @@ header{flex-wrap:wrap}
 
 <script>
 {
-const LV=['Makkelijk','Gemiddeld','Moeilijk'],CLUES=[40,32,26],KEY='sudoku-nl-v1';
+let LANG='nl';try{LANG=localStorage.getItem('sudoku-lang')||'nl'}catch(e){}
+const tr=(nl,en)=>LANG==='en'?en:nl,LVN=['Makkelijk','Gemiddeld','Moeilijk'],LVE=['Easy','Medium','Hard'],lv=d=>tr(LVN[d],LVE[d]),CLUES=[40,32,26],KEY='sudoku-nl-v1';
 const $=i=>document.getElementById(i);
 const peers=[...Array(81)].map((_,i)=>{const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3,s=new Set();for(let k=0;k<9;k++){s.add(r*9+k);s.add(k*9+c)}for(let a=0;a<3;a++)for(let b=0;b<3;b++)s.add((br+a)*9+bc+b);s.delete(i);return[...s]});
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -121,12 +122,23 @@ function count(g,lim){let best=-1,bc=null;for(let i=0;i<81;i++)if(!g[i]){const c
 function make(d){const sol=Array(81).fill(0);fill(sol);const p=sol.slice();let clues=81;for(const i of shuffle([...Array(81).keys()])){if(clues<=CLUES[d])break;const b=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=b;else clues--}return{p,sol}}
 
 let S,H=null;
+const EGGC='Driv3aCRuxShgMlWCbV+qscwnDGI6Mq20QJIkbW/za7pCnb9oJJyk2ZXHedS8nfxdPKroh8R9tfL24v93SIrckvzIEYc+/ETcd+Hr04XDmuxDctbAfkp',EKEY='sudoku-egg-v1';
+let EGG=null,pin='';try{EGG=localStorage.getItem(EKEY)}catch(e){}
+async function tryPin(code){
+  try{const s=crypto.subtle,e=new TextEncoder(),b=Uint8Array.from(atob(EGGC),c=>c.charCodeAt(0));
+    const k=await s.importKey('raw',await s.digest('SHA-256',e.encode('sudoku:'+code)),'AES-GCM',false,['decrypt']);
+    EGG=new TextDecoder().decode(await s.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)));
+    LANG='en';try{localStorage.setItem(EKEY,EGG);localStorage.setItem('sudoku-lang','en')}catch(e){}applyLang();draw();
+  }catch(e){}
+}
+function eggKey(n){if(!S.done||S.hu||EGG)return false;pin=(pin+n).slice(-4);if(pin.length===4)tryPin(pin);return true}
+
 const board=$('board'),pad=$('pad');
 board.innerHTML=[...Array(81)].map((_,i)=>`<button class="c" data-i="${i}" role="gridcell"></button>`).join('');
 pad.innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-n="${d}" aria-label="${d}">${d}<small></small></button>`).join('');
 const cells=[...board.children],keys=[...pad.children];
 
-function newGame(d){H=null;const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,tp:S?!!S.tp:false,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
+function newGame(d){H=null;pin='';const{p,sol}=make(d);S={d,p,sol,cur:p.slice(),notes:Array(81).fill(0),t:0,hu:false,tp:S?!!S.tp:false,sel:p.indexOf(0),nm:false,h:[],done:false};save();draw()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fmt=t=>{const h=t/3600|0,m=(t/60|0)%60,s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
 
@@ -138,15 +150,15 @@ function draw(){
     if(v)el.textContent=v;
     else if(S.notes[i]){let h='<span class="n">';for(let d=1;d<=9;d++)h+=`<span>${S.notes[i]>>d&1?d:''}</span>`;el.innerHTML=h+'</span>'}
     else el.textContent='';
-    el.setAttribute('aria-label',`Rij ${(i/9|0)+1}, kolom ${i%9+1}: ${v||'leeg'}`);
+    el.setAttribute('aria-label',tr(`Rij ${(i/9|0)+1}, kolom ${i%9+1}: ${v||'leeg'}`,`Row ${(i/9|0)+1}, column ${i%9+1}: ${v||'empty'}`));
   });
   const cnt=Array(10).fill(0);S.cur.forEach(v=>cnt[v]++);
   keys.forEach((k,j)=>{const left=9-cnt[j+1];k.classList.toggle('full',left<=0);k.querySelector('small').textContent=left>0?left:''});
   pad.classList.toggle('notes',S.nm);$('notes').classList.toggle('on',S.nm);$('notes').setAttribute('aria-pressed',S.nm);
-  $('lvl').textContent=LV[S.d];$('timer').textContent=fmt(S.t);$('timer').classList.toggle('off',!!S.tp);$('run').checked=!S.tp;$('run').setAttribute('aria-label',S.tp?'Klok gepauzeerd':'Klok loopt');
+  $('lvl').textContent=lv(S.d);$('timer').textContent=fmt(S.t);$('timer').classList.toggle('off',!!S.tp);$('run').checked=!S.tp;$('run').setAttribute('aria-label',S.tp?tr('Klok gepauzeerd','Timer paused'):tr('Klok loopt','Timer running'));
   $('win').classList.toggle('on',S.done);
-  $('tip').hidden=!H;if(H){$('tiptxt').textContent=H.text;$('tipfill').textContent=H.wrong?'Wis dit cijfer':`Vul de ${H.d} in`}
-  if(S.done)$('wintxt').textContent=`${LV[S.d]} opgelost in ${fmt(S.t)}.`;
+  $('tip').hidden=!H;if(H){$('tiptxt').textContent=H.text;$('tipfill').textContent=H.wrong?tr('Wis dit cijfer','Erase this number'):tr(`Vul de ${H.d} in`,`Fill in the ${H.d}`)}
+  if(S.done){const w=tr(`${lv(S.d)} opgelost in ${fmt(S.t)}.`,`${lv(S.d)} solved in ${fmt(S.t)}.`);if(EGG&&!S.hu){const k=EGG.indexOf('!')+1||EGG.length;$('wint').textContent=EGG.slice(0,k);$('wintxt').textContent=(EGG.slice(k).trim()+'\n'+w).trim()}else{$('wint').textContent=tr('Opgelost!','Solved!');$('wintxt').textContent=w}}
 }
 
 function push(i){S.h.push([i,S.cur[i],S.notes[i],peers[i].map(p=>S.notes[p])]);if(S.h.length>300)S.h.shift()}
@@ -159,12 +171,15 @@ function setVal(i,v){
 }
 function undo(){const x=S.h.pop();if(!x)return;H=null;const[i,v,n,pn]=x;S.cur[i]=v;S.notes[i]=n;peers[i].forEach((p,k)=>S.notes[p]=pn[k]);S.sel=i;S.done=false;save();draw()}
 const BN=['linksboven','middenboven','rechtsboven','links in het midden','in het midden','rechts in het midden','linksonder','middenonder','rechtsonder'];
+const BE=['top-left','top-middle','top-right','middle-left','centre','middle-right','bottom-left','bottom-middle','bottom-right'];
 const ROWS=[...Array(9)].map((_,r)=>[...Array(9)].map((_,c)=>r*9+c)),COLS=[...Array(9)].map((_,c)=>[...Array(9)].map((_,r)=>r*9+c));
 const BOXES=[...Array(9)].map((_,b)=>{const r0=(b/3|0)*3,c0=b%3*3,a=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++)a.push((r0+r)*9+c0+c);return a});
-const bOf=i=>((i/9|0)/3|0)*3+((i%9)/3|0),rc=i=>`rij ${(i/9|0)+1}, kolom ${i%9+1}`;
-const UNITS=[...BOXES.map((u,b)=>({u,n:`het blok ${BN[b]}`,t:'blok'})),...ROWS.map((u,r)=>({u,n:`rij ${r+1}`,t:'rij'})),...COLS.map((u,c)=>({u,n:`kolom ${c+1}`,t:'kolom'}))];
+const bOf=i=>((i/9|0)/3|0)*3+((i%9)/3|0),rc=i=>tr(`rij ${(i/9|0)+1}, kolom ${i%9+1}`,`row ${(i/9|0)+1}, column ${i%9+1}`);
+const bx=b=>tr(`het blok ${BN[b]}`,`the ${BE[b]} box`),RW=()=>tr('rij','row'),CL=()=>tr('kolom','column');
+const UNITS=[...BOXES.map((u,k)=>({u,k,t:'blok'})),...ROWS.map((u,k)=>({u,k,t:'rij'})),...COLS.map((u,k)=>({u,k,t:'kolom'}))];
+const un=U=>U.t==='blok'?bx(U.k):`${U.t==='rij'?RW():CL()} ${U.k+1}`;
 const bits=m=>[1,2,3,4,5,6,7,8,9].filter(d=>m>>d&1),nb=m=>bits(m).length;
-const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' en '+a[a.length-1];
+const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+tr(' en ',' and ')+a[a.length-1];
 function cands(g){return g.map((v,i)=>v?0:[1,2,3,4,5,6,7,8,9].reduce((m,d)=>ok(g,i,d)?m|1<<d:m,0))}
 function single(g,C){
   for(const U of UNITS)for(let d=1;d<=9;d++){
@@ -178,55 +193,57 @@ function single(g,C){
 function elim(g,C){
   for(let b=0;b<9;b++)for(let d=1;d<=9;d++){
     const cs=BOXES[b].filter(i=>!g[i]&&C[i]>>d&1);if(cs.length<2)continue;
-    for(const[L,f,w]of[[ROWS,i=>i/9|0,'rij'],[COLS,i=>i%9,'kolom']]){
+    for(const[L,f,w]of[[ROWS,i=>i/9|0,RW()],[COLS,i=>i%9,CL()]]){
       const k=f(cs[0]);if(!cs.every(i=>f(i)===k))continue;
       const tg=L[k].filter(i=>bOf(i)!==b&&C[i]>>d&1);
-      if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:`in het blok ${BN[b]} kan de ${d} alleen in ${w} ${k+1} staan, dus elders in ${w} ${k+1} kan geen ${d} meer.`}}
+      if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:tr(`in ${bx(b)} kan de ${d} alleen in ${w} ${k+1} staan, dus elders in ${w} ${k+1} kan geen ${d} meer.`,`in ${bx(b)} the ${d} can only go in ${w} ${k+1}, so there can't be a ${d} anywhere else in ${w} ${k+1}.`)}}
     }
   }
-  for(const[L,w]of[[ROWS,'rij'],[COLS,'kolom']])for(let k=0;k<9;k++)for(let d=1;d<=9;d++){
+  for(const[L,w]of[[ROWS,RW()],[COLS,CL()]])for(let k=0;k<9;k++)for(let d=1;d<=9;d++){
     const cs=L[k].filter(i=>!g[i]&&C[i]>>d&1);if(cs.length<2)continue;
     const b=bOf(cs[0]);if(!cs.every(i=>bOf(i)===b))continue;
     const tg=BOXES[b].filter(i=>!L[k].includes(i)&&C[i]>>d&1);
-    if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:`in ${w} ${k+1} kan de ${d} alleen in het blok ${BN[b]} staan, dus in de rest van dat blok kan geen ${d} meer.`}}
+    if(tg.length){tg.forEach(i=>C[i]&=~(1<<d));return{cells:cs,t:tr(`in ${w} ${k+1} kan de ${d} alleen in ${bx(b)} staan, dus in de rest van dat blok kan geen ${d} meer.`,`in ${w} ${k+1} the ${d} can only go in ${bx(b)}, so there can't be a ${d} in the rest of that box.`)}}
   }
   for(const U of UNITS){
     const pr=U.u.filter(i=>!g[i]&&nb(C[i])===2);
     for(let a=0;a<pr.length;a++)for(let z=a+1;z<pr.length;z++)if(C[pr[a]]===C[pr[z]]){
       const m=C[pr[a]],tg=U.u.filter(i=>!g[i]&&i!==pr[a]&&i!==pr[z]&&C[i]&m);
-      if(tg.length){tg.forEach(i=>C[i]&=~m);const[x,y]=bits(m);return{cells:[pr[a],pr[z]],t:`in ${U.n} kunnen twee vakjes alleen de ${x} of de ${y} bevatten. Die twee cijfers horen dus in die twee vakjes, en nergens anders in ${U.n}.`}}
+      if(tg.length){tg.forEach(i=>C[i]&=~m);const[x,y]=bits(m),n=un(U);return{cells:[pr[a],pr[z]],t:tr(`in ${n} kunnen twee vakjes alleen de ${x} of de ${y} bevatten. Die twee cijfers horen dus in die twee vakjes, en nergens anders in ${n}.`,`in ${n} two cells can only hold a ${x} or a ${y}. Those two numbers belong in those two cells, and nowhere else in ${n}.`)}}
     }
   }
   return null;
 }
 function teach(){
   const w=S.cur.findIndex((v,i)=>v&&!S.p[i]&&v!==S.sol[i]);
-  if(w>=0)return{i:w,wrong:true,cells:[],text:`Er staat een fout in het oranje omlijnde vakje (${rc(w)}). Wis dat cijfer eerst, dan kan een hint je verder helpen.`};
+  if(w>=0)return{i:w,wrong:true,cells:[],text:tr(`Er staat een fout in het oranje omlijnde vakje (${rc(w)}). Wis dat cijfer eerst, dan kan een hint je verder helpen.`,`There's a mistake in the cell outlined in orange (${rc(w)}). Erase that number first, then a hint can help you further.`)};
   const g=S.cur.slice(),C=cands(g),steps=[];
   for(let k=0;k<30;k++){
     const s=single(g,C);
     if(s){
-      const{i,d,U}=s,pre=steps.length?`Eerst een tussenstap: ${steps.map(x=>x.t).join(' Ook ')} `:'',xc=steps.flatMap(x=>x.cells);
+      const{i,d,U}=s,xc=steps.flatMap(x=>x.cells),st=steps.length>0;
+      const pre=st?tr(`Eerst een tussenstap: ${steps.map(x=>x.t).join(' Ook ')} `,`First an in-between step: ${steps.map(x=>x.t).join(' Also, ')} `):'';
       if(U){
-        const how=U.t==='blok'?'dezelfde rij of kolom':U.t==='rij'?'dezelfde kolom of hetzelfde blok':'dezelfde rij of hetzelfde blok';
-        return{i,d,cells:[...new Set([...U.u,...xc])].filter(x=>x!==i),text:`${pre}Kijk naar ${U.n}: daar moet nog een ${d} komen. In de andere lege vakjes van ${U.n} kan geen ${d}, omdat er al een ${d} in ${how} staat${steps.length?' of door de tussenstap':''}. De ${d} past dus alleen in het geselecteerde vakje.`};
+        const n=un(U);
+        const how=U.t==='blok'?tr('dezelfde rij of kolom','the same row or column'):U.t==='rij'?tr('dezelfde kolom of hetzelfde blok','the same column or box'):tr('dezelfde rij of hetzelfde blok','the same row or box');
+        return{i,d,cells:[...new Set([...U.u,...xc])].filter(x=>x!==i),text:pre+tr(`Kijk naar ${n}: daar moet nog een ${d} komen. In de andere lege vakjes van ${n} kan geen ${d}, omdat er al een ${d} in ${how} staat${st?' of door de tussenstap':''}. De ${d} past dus alleen in het geselecteerde vakje.`,`Look at ${n}: it still needs a ${d}. None of the other empty cells in ${n} can hold a ${d}, because there's already a ${d} in ${how}${st?' or because of the in-between step':''}. So the ${d} can only go in the selected cell.`)};
       }
       const seen=[...new Set(peers[i].map(p=>g[p]).filter(Boolean))].sort(),rest=[1,2,3,4,5,6,7,8,9].filter(x=>x!==d&&!seen.includes(x));
-      return{i,d,cells:[...new Set([...peers[i],...xc])],text:`${pre}Kijk naar het geselecteerde vakje (${rc(i)}). In de rij, de kolom en het blok staan samen al de cijfers ${lst(seen)}.${rest.length?` Door de tussenstap valt ook de ${lst(rest)} af.`:''} Alleen de ${d} blijft over.`};
+      return{i,d,cells:[...new Set([...peers[i],...xc])],text:pre+tr(`Kijk naar het geselecteerde vakje (${rc(i)}). In de rij, de kolom en het blok staan samen al de cijfers ${lst(seen)}.${rest.length?` Door de tussenstap valt ook de ${lst(rest)} af.`:''} Alleen de ${d} blijft over.`,`Look at the selected cell (${rc(i)}). Its row, column and box already contain ${lst(seen)}.${rest.length?` The in-between step also rules out ${lst(rest)}.`:''} Only the ${d} is left.`)};
     }
     const e=elim(g,C);if(!e)break;steps.push(e);
   }
   let i=-1,bn=10;for(let k=0;k<81;k++)if(!S.cur[k]&&nb(C[k])<bn){bn=nb(C[k]);i=k}
-  return{i,d:S.sol[i],cells:[],text:`Hier is geen eenvoudige redenering voor: zelfs ervaren puzzelaars gaan nu met notities werken en proberen. In het geselecteerde vakje (${rc(i)}) passen nog ${lst(bits(C[i]))}. Het juiste cijfer is de ${S.sol[i]}.`};
+  return{i,d:S.sol[i],cells:[],text:tr(`Hier is geen eenvoudige redenering voor: zelfs ervaren puzzelaars gaan nu met notities werken en proberen. In het geselecteerde vakje (${rc(i)}) passen nog ${lst(bits(C[i]))}. Het juiste cijfer is de ${S.sol[i]}.`,`There's no simple reasoning for this one: even experienced players would now use notes and try things out. The selected cell (${rc(i)}) can still hold ${lst(bits(C[i]))}. The correct number is ${S.sol[i]}.`)};
 }
 function hint(){
-  if(S.done)return;H=teach();S.sel=H.i;draw();
+  if(S.done)return;S.hu=true;save();H=teach();S.sel=H.i;draw();
   try{$('tip').scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
 }
 
 board.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;S.sel=+c.dataset.i;draw()});
-pad.addEventListener('click',e=>{const k=e.target.closest('button');if(k)setVal(S.sel,+k.dataset.n)});
-$('erase').onclick=()=>{if(S.sel>=0&&!S.p[S.sel]&&(S.cur[S.sel]||S.notes[S.sel])){push(S.sel);S.cur[S.sel]=0;S.notes[S.sel]=0;H=null;save();draw()}};
+pad.addEventListener('click',e=>{const k=e.target.closest('button');if(!k)return;if(eggKey(k.dataset.n))return;setVal(S.sel,+k.dataset.n)});
+$('erase').onclick=()=>{if(eggKey('0'))return;if(S.sel>=0&&!S.p[S.sel]&&(S.cur[S.sel]||S.notes[S.sel])){push(S.sel);S.cur[S.sel]=0;S.notes[S.sel]=0;H=null;save();draw()}};
 $('tipfill').onclick=()=>{if(!H)return;if(H.wrong){push(H.i);S.cur[H.i]=0;S.notes[H.i]=0;H=null;save();draw()}else{const nm=S.nm;S.nm=false;setVal(H.i,H.d);S.nm=nm;draw()}};
 $('tipclose').onclick=()=>{H=null;draw()};
 window.__sudoku=()=>S;
@@ -240,7 +257,8 @@ $('no').onclick=()=>$('ask').classList.remove('on');
 $('again').onclick=()=>newGame(S.d);
 addEventListener('keydown',e=>{
   if(!S)return;const k=e.key;
-  if(/^[1-9]$/.test(k))setVal(S.sel,+k);
+  if(/^[0-9]$/.test(k)&&eggKey(k)){}
+  else if(/^[1-9]$/.test(k))setVal(S.sel,+k);
   else if(k==='Backspace'||k==='Delete'||k==='0')$('erase').click();
   else if(k==='n'||k==='N')$('notes').click();
   else if((e.metaKey||e.ctrlKey)&&k==='z'){e.preventDefault();undo()}
@@ -248,7 +266,21 @@ addEventListener('keydown',e=>{
 });
 setInterval(()=>{if(S&&!S.done&&!S.tp&&!document.hidden){S.t++;$('timer').textContent=fmt(S.t);if(S.t%5===0)save()}},1000);
 
+function applyLang(){
+  document.documentElement.lang=LANG;
+  const set=(id,ic,t)=>{$(id).innerHTML=`<b>${ic}</b>`;$(id).append(t)};
+  set('undo','↶',tr('Terug','Undo'));set('erase','⌫',tr('Wissen','Erase'));set('notes','✎',tr('Notities','Notes'));set('hint','?','Hint');
+  $('undo').setAttribute('aria-label',tr('Ongedaan maken','Undo'));$('erase').setAttribute('aria-label',tr('Wissen','Erase'));
+  document.querySelector('.lbl').textContent=tr('Nieuw spel','New game');
+  document.querySelectorAll('.new button').forEach(b=>b.textContent=lv(+b.dataset.d));
+  document.querySelector('#ask p').textContent=tr('Huidige puzzel stoppen en een nieuwe beginnen?','Stop this puzzle and start a new one?');
+  $('yes').textContent=tr('Ja, nieuw spel','Yes, new game');$('no').textContent=tr('Nee','No');
+  $('again').textContent=tr('Nieuw spel','New game');$('tipclose').textContent=tr('Sluiten','Close');
+  document.querySelector('.tog').title=tr('Klok aan of uit','Timer on or off');
+  $('board').setAttribute('aria-label',tr('Sudoku-bord','Sudoku board'));
+}
 function start(d){
+  applyLang();
   let x=d&&d.sol?d:null;
   if(!x)try{x=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(x&&x.sol&&x.cur){S=x;S.h=S.h||[];draw()}else newGame(1);
