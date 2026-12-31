@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png">
 <title>Sudoku</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#1f2c63,#0b1130);--board:light-dark(#fffdf8,#151c3e);--ink:light-dark(#1a2247,#e8ecff);--soft:light-dark(#e6ebff,#222b57);--same:light-dark(#c9d3ff,#34407e);--sel:light-dark(#ffd166,#8a6d1c);--me:light-dark(#2f55d4,#8fb0ff);--bad:light-dark(#d62828,#ff7a7a);--acc:#ff6b4a;--hl:light-dark(#ffe0d4,#5b3124);--line:light-dark(#1a2247,#8b95cc);--thin:light-dark(#c3c9e6,#323b6b)}
+:root{color-scheme:light dark;--bg:light-dark(#1f2c63,#0b1130);--board:light-dark(#fffdf8,#151c3e);--ink:light-dark(#1a2247,#e8ecff);--soft:light-dark(#e6ebff,#222b57);--same:light-dark(#fff0c2,#4a3d10);--sel:light-dark(#ffd166,#8a6d1c);--me:light-dark(#2f55d4,#8fb0ff);--bad:light-dark(#d62828,#ff7a7a);--acc:#ff6b4a;--hl:light-dark(#ffe0d4,#5b3124);--line:light-dark(#1a2247,#8b95cc);--thin:light-dark(#c3c9e6,#323b6b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:#fff;font:16px/1.4 ui-rounded,"SF Pro Rounded","Avenir Next",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -52,7 +52,7 @@ header{flex-wrap:wrap}
 .c:nth-child(9n){border-right:0}.c:nth-child(n+73){border-bottom:0}
 .c:nth-child(9n+3),.c:nth-child(9n+6){border-right:2px solid var(--line)}
 .c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--line)}
-.c.g{font-weight:600}.c.u{color:var(--me)}.c.peer{background:var(--soft)}.c.same{background:var(--same)}.c.hl{background:var(--hl)}.c.wr{box-shadow:inset 0 0 0 3px var(--acc)}.c.sel{background:var(--sel)}.c.bad{color:var(--bad)}
+.c.g{font-weight:600}.c.u{color:var(--me)}.c.peer{background:var(--soft)}.c.same{background:var(--same);color:var(--ink);font-weight:600}.c.hl{background:var(--hl)}.c.wr{box-shadow:inset 0 0 0 3px var(--acc)}.c.sel{background:var(--sel)}.c.bad{color:var(--bad)}
 .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(9px,2.3vw,12px);color:var(--ink);opacity:.75;font-weight:400}
 .n span{display:grid;place-items:center}
 #win{position:absolute;inset:0;display:none;place-items:center;background:rgba(11,17,48,.72);border-radius:14px}
